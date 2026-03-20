@@ -1,3 +1,4 @@
+```markdown
 # 🐰 Bunnyx
 
 > Full-stack Bun app. One port. One command.
@@ -8,7 +9,19 @@ No CORS configs. No Vite proxies. No separate dev servers. No type mismatches be
 
 ![version](https://img.shields.io/badge/version-v0.1.0--beta-orange) ![license](https://img.shields.io/badge/license-MIT-blue) ![bun](https://img.shields.io/badge/runtime-bun-black)
 
-> ⚠️ **Beta Release** — Docs website is on the way. Testing is undergoing. Feedback and issues welcome.
+> ⚠️ **Beta Release** — Docs website is coming. Testing is underway. Feedback and issues welcome.
+
+---
+
+## A note on updates
+
+Bunnyx gets infrequent updates and that is intentional. It is a bridge — it wires BertUI and Elysia together and gets out of the way. There is not much to add. When BertUI or Elysia ship something significant, Bunnyx gets updated to stay compatible. Outside of that, if it is not broken, it does not get touched. Stability over churn.
+
+---
+
+## Docs
+
+The docs site is built and ready — we just do not have a stable host for it yet. We are working on it. In the meantime everything you need is in this README and the source code is readable.
 
 ---
 
@@ -113,6 +126,42 @@ Save any file in `src/` — browser updates in milliseconds.
 ### File-Based Routing
 Drop a file in `src/pages/` — it becomes a route. `blog/[slug].jsx` → `/blog/:slug`. No config.
 
+### WebSockets — Zero Config
+Bunnyx mounts your Elysia app before the catch-all HTML handler, so any `.ws()` route you define works out of the box. Same port, no separate WS server, no CORS.
+
+```ts
+// src/index.ts
+const clients = new Set<any>()
+
+const app = new Elysia()
+  .ws('/ws', {
+    open(ws) {
+      clients.add(ws)
+      ws.send(JSON.stringify({ type: 'connected', id: ws.id }))
+    },
+    message(ws, msg) {
+      for (const client of clients) {
+        client.send(JSON.stringify({ type: 'message', from: ws.id, data: msg }))
+      }
+    },
+    close(ws) {
+      clients.delete(ws)
+    },
+  })
+```
+
+Connect from any React page:
+
+```js
+useEffect(() => {
+  const socket = new WebSocket(`ws://${window.location.host}/ws`)
+  socket.onmessage = (e) => console.log(JSON.parse(e.data))
+  return () => socket.close()
+}, [])
+```
+
+Works in dev and production with zero changes. Use `window.location.host` — no hardcoded ports, no env variables.
+
 ### Production Build
 ```bash
 bun run build     # compiles everything to dist/
@@ -192,7 +241,10 @@ bun run build       # outputs to dist/
 bun dist/start.js   # runs the full app
 ```
 
-**Recommended hosts:** Railway, Fly.io, any VPS with Bun installed.
+**Recommended hosts:** Koyeb (free tier, stays awake), any VPS with Bun installed.
+
+> ⚠️ **Avoid Vercel** — no long-lived connections, WebSockets will not work.  
+> ⚠️ **Avoid Render free tier** — cold starts take 3+ minutes after inactivity.
 
 Set `PORT` environment variable to change the port in production.
 
@@ -200,22 +252,24 @@ Set `PORT` environment variable to change the port in production.
 
 ## Roadmap
 
-- ✅ Elysia + React — stable and the focus going forward
+- ✅ Elysia + React — stable
+- ✅ WebSocket support — zero config, works out of the box
 - 🔜 Better Elysia integration — deeper type support, plugins, auth
-- 🔜 More frontend framework support in future versions
-- 🔜 Docs website
+- 🔜 Docs website — built, looking for a host
+- 🔜 `@bunnyx/rooms` — WebSocket room helper
 
 ---
 
 ## Beta Notes
 
 - Windows support is untested
-- Vercel deployment untested — Railway/Fly.io recommended
 - `@bunnyx/api` alias unreliable — import from `bunnyx-api/api-client` directly
 - Elysia Swagger, Lucia auth, tRPC — should work but untested with the bridge
+- Spaces in project folder paths will break the production launcher — use hyphens
 
 ---
 
 ## License
 
 MIT · Made with 🐰 by [PeaseErnest](https://github.com/BunElysiaReact/BERTUI)
+```
